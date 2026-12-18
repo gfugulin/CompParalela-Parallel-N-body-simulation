@@ -1,5 +1,7 @@
 # Análise dos Testes de Performance - N-Body Simulation
 
+> Historical coursework: these results have not been reproduced in the current environment. The original sequential and parallel programs used different timing methods and implementations, so these measurements do not isolate parallel scaling. The absolute-performance recommendation below conflicts with the reported 16-thread time; do not use it as a general recommendation.
+
 ## Resumo dos Testes
 Foram realizados 10 testes completos do programa N-Body Simulation, executando tanto a versão sequencial quanto as versões paralelas com diferentes números de threads (2, 4, 6, 8 e 16).
 
@@ -61,4 +63,4 @@ Foram realizados 10 testes completos do programa N-Body Simulation, executando t
 
 ## Observações Finais
 
-Os resultados mostram que o programa se beneficia bem da paralelização, mas tem um limite natural de escalabilidade, o que é esperado devido a overheads de comunicação e sincronização entre threads. A escolha do número ideal de threads deve considerar o equilíbrio entre performance e eficiência, dependendo dos requisitos específicos da aplicação. 
+Os resultados mostram que o programa se beneficia bem da paralelização, mas tem um limite natural de escalabilidade, o que é esperado devido a overheads de comunicação e sincronização entre threads. A escolha do número ideal de threads deve considerar o equilíbrio entre performance e eficiência, dependendo dos requisitos específicos da aplicação.

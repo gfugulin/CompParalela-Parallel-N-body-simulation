@@ -5,6 +5,8 @@
 #include <io.h>
 #include <fcntl.h>
 #include <time.h>
+#include <limits.h>
+#include <omp.h>
 
 #define N_ITER 10 // number of simulation iterations
 #define DT 0.01f // time step
@@ -27,11 +29,12 @@ void body_force(Body *p, float dt, int n) {
     float fz = 0.0f;
 
     for (int j = 0; j < n; j++) {
+      if (i == j) continue;
       float dx = p[j].x - p[i].x;
       float dy = p[j].y - p[i].y;
       float dz = p[j].z - p[i].z;
       float sqrd_dist = dx*dx + dy*dy + dz*dz + SOFTENING;
-      float inv_dist = 1 / sqrt(sqrd_dist);
+      float inv_dist = 1.0f / sqrtf(sqrd_dist);
       float inv_dist3 = inv_dist * inv_dist * inv_dist;
 
       fx += dx * inv_dist3; 
@@ -78,16 +81,16 @@ Body* read_dataset(int *nbodies) {
     exit(EXIT_FAILURE);
   }
 
+  if (file_size <= 0 || file_size % sizeof(Body) != 0 ||
+      (unsigned long)file_size / sizeof(Body) > INT_MAX) {
+    fprintf(stderr, "Invalid dataset size\n");
+    exit(EXIT_FAILURE);
+  }
   // Calculamos o número de corpos baseado no tamanho do arquivo
   *nbodies = file_size / sizeof(Body);
   fprintf(stderr, "Tamanho do arquivo: %ld bytes\n", file_size);
   fprintf(stderr, "Tamanho de cada corpo: %zu bytes\n", sizeof(Body));
   fprintf(stderr, "Número de corpos: %d\n", *nbodies);
-
-  // Verificamos se o tamanho do arquivo é múltiplo do tamanho de um corpo
-  if (file_size % sizeof(Body) != 0) {
-    fprintf(stderr, "Aviso: Tamanho do arquivo não é múltiplo do tamanho de um corpo\n");
-  }
 
   // Alocamos memória para os corpos
   Body *bodies = (Body *)malloc(*nbodies * sizeof(Body));
@@ -134,7 +137,7 @@ int main(int argc,char **argv) {
   Body *bodies = read_dataset(&nbodies);
 
   // Medição de tempo
-  start_time = (double)clock() / CLOCKS_PER_SEC;
+  start_time = omp_get_wtime();
 
   /*
    * At each simulation iteration, interbody forces are computed,
@@ -150,7 +153,7 @@ int main(int argc,char **argv) {
     }
   }
 
-  end_time = (double)clock() / CLOCKS_PER_SEC;
+  end_time = omp_get_wtime();
   fprintf(stderr, "Tempo de execução: %.6f segundos\n", end_time - start_time);
 
   write_dataset(nbodies, bodies);

@@ -6,6 +6,8 @@
 #include <time.h> // Para medição de tempo
 #include <io.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <errno.h>
 
 #define N_ITER 10 // number of simulation iterations
 #define DT 0.01f // time step
@@ -27,6 +29,10 @@ typedef struct {
 // Aloca arrays alinhados
 BodyArray* allocate_bodies(int n) {
     BodyArray *bodies = (BodyArray*)malloc(sizeof(BodyArray));
+    if (!bodies) {
+        fprintf(stderr, "Error allocating bodies\n");
+        exit(EXIT_FAILURE);
+    }
     
     // Aloca arrays usando malloc
     bodies->x = (float*)malloc(n * sizeof(float));
@@ -35,6 +41,10 @@ BodyArray* allocate_bodies(int n) {
     bodies->vx = (float*)malloc(n * sizeof(float));
     bodies->vy = (float*)malloc(n * sizeof(float));
     bodies->vz = (float*)malloc(n * sizeof(float));
+    if (!bodies->x || !bodies->y || !bodies->z || !bodies->vx || !bodies->vy || !bodies->vz) {
+        fprintf(stderr, "Error allocating body arrays\n");
+        exit(EXIT_FAILURE);
+    }
     
     return bodies;
 }
@@ -59,6 +69,10 @@ void body_force(BodyArray *p, float dt, int n) {
     float *fx = (float*)calloc(n, sizeof(float));
     float *fy = (float*)calloc(n, sizeof(float));
     float *fz = (float*)calloc(n, sizeof(float));
+    if (!fx || !fy || !fz) {
+        fprintf(stderr, "Error allocating force arrays\n");
+        exit(EXIT_FAILURE);
+    }
     
     #pragma omp parallel
     {
@@ -66,6 +80,10 @@ void body_force(BodyArray *p, float dt, int n) {
         float *fx_local = (float*)calloc(n, sizeof(float));
         float *fy_local = (float*)calloc(n, sizeof(float));
         float *fz_local = (float*)calloc(n, sizeof(float));
+        if (!fx_local || !fy_local || !fz_local) {
+            fprintf(stderr, "Error allocating thread force arrays\n");
+            exit(EXIT_FAILURE);
+        }
         
         // Paraleliza apenas o laço externo para garantir ordem
         #pragma omp for schedule(dynamic, BLOCK_SIZE)
@@ -150,6 +168,11 @@ BodyArray* read_dataset(int *nbodies) {
         exit(EXIT_FAILURE);
     }
 
+    if (file_size <= 0 || file_size % (6 * sizeof(float)) != 0 ||
+        (unsigned long)file_size / (6 * sizeof(float)) > INT_MAX / 6) {
+        fprintf(stderr, "Invalid dataset size\n");
+        exit(EXIT_FAILURE);
+    }
     // Calculamos o número de corpos baseado no tamanho do arquivo
     *nbodies = file_size / (6 * sizeof(float));
     fprintf(stderr, "Tamanho do arquivo: %ld bytes\n", file_size);
@@ -199,7 +222,11 @@ BodyArray* read_dataset(int *nbodies) {
  */
 void write_dataset(const int nbodies, BodyArray *bodies) {
     // Converte para o formato antigo
-    float *temp = (float*)malloc(nbodies * 6 * sizeof(float));
+    float *temp = (float*)malloc((size_t)nbodies * 6 * sizeof(float));
+    if (!temp) {
+        fprintf(stderr, "Error allocating output buffer\n");
+        exit(EXIT_FAILURE);
+    }
     for (int i = 0; i < nbodies; i++) {
         temp[i*6 + 0] = bodies->x[i];
         temp[i*6 + 1] = bodies->y[i];
@@ -234,8 +261,19 @@ int main(int argc, char **argv) {
     
     // Configuração do número de threads
     int num_threads = 4;
+    if (argc > 2) {
+        fprintf(stderr, "Usage: %s [threads]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
     if (argc > 1) {
-        num_threads = atoi(argv[1]);
+        char *end;
+        errno = 0;
+        long parsed = strtol(argv[1], &end, 10);
+        if (errno || end == argv[1] || *end || parsed < 1 || parsed > INT_MAX) {
+            fprintf(stderr, "Invalid thread count\n");
+            return EXIT_FAILURE;
+        }
+        num_threads = (int)parsed;
     }
     omp_set_num_threads(num_threads);
     
@@ -256,4 +294,4 @@ int main(int argc, char **argv) {
     free_bodies(bodies);
     
     exit(EXIT_SUCCESS);
-} 
+}

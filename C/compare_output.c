@@ -12,6 +12,8 @@ int compare_files(const char *file1, const char *file2) {
     
     if (!f1 || !f2) {
         printf("Erro ao abrir arquivos\n");
+        if (f1) fclose(f1);
+        if (f2) fclose(f2);
         return 1;
     }
 
@@ -21,7 +23,7 @@ int compare_files(const char *file1, const char *file2) {
     long size1 = ftell(f1);
     long size2 = ftell(f2);
     
-    if (size1 != size2) {
+    if (size1 <= 0 || size2 <= 0 || size1 != size2 || size1 % sizeof(Body) != 0) {
         printf("Arquivos têm tamanhos diferentes: %ld vs %ld\n", size1, size2);
         fclose(f1);
         fclose(f2);
@@ -42,17 +44,27 @@ int compare_files(const char *file1, const char *file2) {
     
     if (!b1 || !b2) {
         printf("Erro ao alocar memória\n");
+        free(b1);
+        free(b2);
         fclose(f1);
         fclose(f2);
         return 1;
     }
 
-    fread(b1, 1, size1, f1);
-    fread(b2, 1, size2, f2);
+    if (fread(b1, 1, size1, f1) != (size_t)size1 ||
+        fread(b2, 1, size2, f2) != (size_t)size2) {
+        fprintf(stderr, "Error reading files\n");
+        free(b1); free(b2); fclose(f1); fclose(f2);
+        return 1;
+    }
 
     int different = 0;
     for (int i = 0; i < nbodies; i++) {
-        if (fabs(b1[i].x - b2[i].x) > EPSILON ||
+        if (!isfinite(b1[i].x) || !isfinite(b1[i].y) || !isfinite(b1[i].z) ||
+            !isfinite(b1[i].vx) || !isfinite(b1[i].vy) || !isfinite(b1[i].vz) ||
+            !isfinite(b2[i].x) || !isfinite(b2[i].y) || !isfinite(b2[i].z) ||
+            !isfinite(b2[i].vx) || !isfinite(b2[i].vy) || !isfinite(b2[i].vz) ||
+            fabs(b1[i].x - b2[i].x) > EPSILON ||
             fabs(b1[i].y - b2[i].y) > EPSILON ||
             fabs(b1[i].z - b2[i].z) > EPSILON ||
             fabs(b1[i].vx - b2[i].vx) > EPSILON ||
@@ -86,4 +98,4 @@ int main(int argc, char **argv) {
     }
 
     return compare_files(argv[1], argv[2]);
-} 
+}

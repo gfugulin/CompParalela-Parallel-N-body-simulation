@@ -1,27 +1,36 @@
-import numpy as np
+"""Compare native float32 N-body output records."""
+import argparse
+import math
+import struct
 import sys
+from pathlib import Path
 
-def diff_model(data_1, data_2, max_diff):
-    data = np.absolute(data_1 - data_2)
-    cur_max = np.max(data)
+RECORD = struct.Struct("=6f")
 
-    if max_diff < cur_max :
-        exit(-1)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("first", type=Path)
+    parser.add_argument("second", type=Path)
+    parser.add_argument("tolerance", type=float)
+    args = parser.parse_args()
+    if not math.isfinite(args.tolerance) or args.tolerance < 0:
+        parser.error("tolerance must be finite and non-negative")
+    try:
+        left, right = args.first.read_bytes(), args.second.read_bytes()
+        if not left or len(left) != len(right) or len(left) % RECORD.size:
+            raise ValueError("files must have equal, nonzero, complete records")
+        maximum = 0.0
+        for a, b in zip(struct.iter_unpack("=f", left), struct.iter_unpack("=f", right)):
+            if not math.isfinite(a[0]) or not math.isfinite(b[0]):
+                raise ValueError("non-finite value in output")
+            maximum = max(maximum, abs(a[0] - b[0]))
+        print(f"Maximum absolute difference: {maximum:.9g}")
+        return int(maximum > args.tolerance)
+    except (OSError, ValueError) as exc:
+        print(f"Comparison failed: {exc}", file=sys.stderr)
+        return 1
+
 
 if __name__ == "__main__":
-
-    if len(sys.argv) < 3:
-        print("+----------------------------+")
-        print("Parameters: ")
-        print("  Path to first binary data")
-        print("  Path to second binary data")
-        print("  Maximinium difference in p")
-        print("+----------------------------+")
-        exit(-1)
-
-    data1 = np.fromfile(sys.argv[1], dtype=np.float64)
-    data2 = np.fromfile(sys.argv[2], dtype=np.float64)
-    max_diff = float(sys.argv[3])
-    if len(sys.argv) == 5 :
-        can_save = sys.argv[4]
-    diff_model(data1, data2, max_diff)
+    sys.exit(main())
