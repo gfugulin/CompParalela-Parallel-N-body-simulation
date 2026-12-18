@@ -1,0 +1,11 @@
+# Newly generated local binaries and benchmark outputs under C/.
+# Existing tracked executables remain tracked until reviewed.
+/C/*.exe
+/C/nbody
+/C/nbody_parallel
+/C/output-*.bin
+/C/saida_*.bin
+/C/resultados.csv
+/C/resultados_processados.csv
+/C/temp_*.txt
+/C/__pycache__/
